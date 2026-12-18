@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KalóriaMester – 100+ alapanyag, saját kalóriaszámláló</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eefbf3',
+              100: '#d6f5e3',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .ring-bg { stroke: #e5e7eb; }
+    .dark .ring-bg { stroke: #374151; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 min-h-screen transition-colors">
+
+  <!-- Header -->
+  <header class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">K</div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight">KalóriaMester</h1>
+          <p class="text-xs text-gray-500 dark:text-gray-400">100 beépített alapanyag • offline & helyi mentés</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="themeToggle" type="button" class="px-3 py-1.5 rounded-lg text-sm border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 transition" title="Sötét/Világos mód">
+          🌙 / ☀️
+        </button>
+        <button id="exportBtn" type="button" class="px-3 py-1.5 rounded-lg text-sm bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 transition font-medium">
+          Export JSON
+        </button>
+        <label class="px-3 py-1.5 rounded-lg text-sm bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 transition font-medium cursor-pointer">
+          Import JSON
+          <input id="importInput" type="file" accept=".json" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-gray-900 text-white dark:bg-white dark:text-gray-900 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium"></div>
+
+  <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Date Selector & Quick Nav -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-gray-800 p-3 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="flex items-center gap-2">
+        <button id="prevDayBtn" type="button" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 text-sm">← Előző</button>
+        <input id="datePicker" type="date" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 bg-transparent text-sm font-medium" />
+        <button id="nextDayBtn" type="button" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 text-sm">Következő →</button>
+        <button id="todayBtn" type="button" class="px-3 py-1.5 rounded-lg bg-brand-50 dark:bg-brand-700/30 text-brand-700 dark:text-brand-100 text-sm font-medium hover:opacity-90">Ma</button>
+      </div>
+
+      <div class="flex gap-1.5 bg-gray-100 dark:bg-gray-700 p-1 rounded-xl">
+        <button data-tab="diary" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-white dark:bg-gray-800 shadow-sm">Napló</button>
+        <button data-tab="custom" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300">Saját ételek</button>
+        <button data-tab="goals" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300">Célok</button>
+        <button data-tab="stats" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300">7 napos stat.</button>
+      </div>
+    </div>
+
+    <!-- TAB: DIARY -->
+    <section id="tab-diary" class="space-y-6">
+
+      <!-- Summary Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Ring Chart -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-200 dark:border-gray-700 flex items-center gap-5">
+          <div class="relative w-28 h-28 flex-shrink-0">
+            <svg class="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
+              <circle class="ring-bg" cx="50" cy="50" r="42" fill="none" stroke-width="10"></circle>
+              <circle id="kcalRing" cx="50" cy="50" r="42" fill="none" stroke="#10b981" stroke-width="10"
+                stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="263.89"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="remainingKcal" class="text-xl font-bold leading-none">2200</span>
+              <span class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">maradt kcal</span>
+            </div>
+          </div>
+          <div class="space-y-1">
+            <div class="text-sm text-gray-500 dark:text-gray-400">Bevitt / Cél</div>
+            <div class="text-lg font-bold"><span id="eatenKcal">0</span> / <span id="goalKcalText">2200</span> kcal</div>
+            <div id="kcalStatus" class="text-xs font-medium text-brand-600 dark:text-brand-500">Jól állsz!</div>
+          </div>
+        </div>
+
+        <!-- Macros -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-200 dark:border-gray-700 space-y-3">
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1">
+              <span>Fehérje</span>
+              <span><span id="pVal">0</span> / <span id="pGoalText">165</span> g</span>
+            </div>
+            <div class="h-2.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+              <div id="pBar" class="h-full bg-blue-500 rounded-full transition-all" style="width:0%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1">
+              <span>Szénhidrát</span>
+              <span><span id="cVal">0</span> / <span id="cGoalText">200</span> g</span>
+            </div>
+            <div class="h-2.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+              <div id="cBar" class="h-full bg-amber-500 rounded-full transition-all" style="width:0%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1">
+              <span>Zsír</span>
+              <span><span id="fVal">0</span> / <span id="fGoalText">70</span> g</span>
+            </div>
+            <div class="h-2.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+              <div id="fBar" class="h-full bg-rose-500 rounded-full transition-all" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Water -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-semibold">Vízfogyasztás</span>
+              <span class="text-sm font-bold text-sky-600 dark:text-sky-400"><span id="waterVal">0.00</span> / <span id="waterGoalText">2.5</span> L</span>
+            </div>
+            <div class="h-2.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden mt-2">
+              <div id="waterBar" class="h-full bg-sky-500 rounded-full transition-all" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="flex gap-2 mt-4">
+            <button id="waterMinus" type="button" class="flex-1 py-2 rounded-xl border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 text-sm font-semibold">-250 ml</button>
+            <button id="waterPlus" type="button" class="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold">+250 ml</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Food Panel -->
+      <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-bold text-base">Étel hozzáadása a naphoz</h2>
+          <span class="text-xs text-gray-500 dark:text-gray-400" id="dbCountBadge">100 beépített alapanyag</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-4">
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Keresés (pl. ananász, csirke, rizs)</label>
+            <input id="foodSearch" type="text" placeholder="Kezdj el gépelni..." class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+          <div class="sm:col-span-4">
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Válassz alapanyagot / saját ételt</label>
+            <select id="foodSelect" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm"></select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Mennyiség (g)</label>
+            <input id="foodGrams" type="number" min="1" step="1" value="100" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Étkezés</label>
+            <select id="mealType" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm">
+              <option value="reggeli">Reggeli</option>
+              <option value="ebed">Ebéd</option>
+              <option value="vacsora">Vacsora</option>
+              <option value="nasi">Nasi / Egyéb</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div id="livePreview" class="text-sm text-gray-600 dark:text-gray-300"></div>
+          <button id="addEntryBtn" type="button" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
+            + Hozzáadás a naplóhoz
+          </button>
+        </div>
+      </div>
+
+      <!-- Meals List -->
+      <div id="mealsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- TAB: CUSTOM FOODS -->
+    <section id="tab-custom" class="hidden space-y-6">
+      <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+        <h2 class="font-bold text-base">Új saját étel / recept felvétele (100 g-ra vetítve)</h2>
+        <form id="customFoodForm" class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+          <div class="sm:col-span-2">
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Étel neve</label>
+            <input id="cfName" type="text" required placeholder="pl. Házi protein palacsinta" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Kcal / 100g</label>
+            <input id="cfKcal" type="number" step="0.1" min="0" required class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Fehérje (g)</label>
+            <input id="cfP" type="number" step="0.1" min="0" required class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Szénhidrát (g)</label>
+            <input id="cfC" type="number" step="0.1" min="0" required class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Zsír (g)</label>
+            <input id="cfF" type="number" step="0.1" min="0" required class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+          <div class="sm:col-span-6 flex justify-end">
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">
+              Saját étel mentése
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-200 dark:border-gray-700 space-y-3">
+        <h3 class="font-bold text-sm">Mentett saját ételeid</h3>
+        <div id="customFoodsList" class="space-y-2 text-sm"></div>
+      </div>
+    </section>
+
+    <!-- TAB: GOALS -->
+    <section id="tab-goals" class="hidden">
+      <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-200 dark:border-gray-700 max-w-xl mx-auto space-y-4">
+        <h2 class="font-bold text-lg">Napi célok beállítása</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Napi kalóriacél (kcal)</label>
+            <input id="goalKcalInput" type="number" min="500" max="10000" step="10" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Fehérje cél (g)</label>
+            <input id="goalPInput" type="number" min="0" max="500" step="1" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Szénhidrát cél (g)</label>
+            <input id="goalCInput" type="number" min="0" max="1000" step="1" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Zsír cél (g)</label>
+            <input id="goalFInput" type="number" min="0" max="400" step="1" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-500 dark:text-gray-400 block mb-1">Víz cél (liter)</label>
+            <input id="goalWaterInput" type="number" min="0.5" max="10" step="0.1" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent text-sm" />
+          </div>
+        </div>
+        <button id="saveGoalsBtn" type="button" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition">
+          Célok mentése
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB: 7-DAY STATS -->
+    <section id="tab-stats" class="hidden">
+      <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-base">Elmúlt 7 nap kalóriaegyenlege</h2>
+          <span class="text-xs text-gray-500 dark:text-gray-400">Szaggatott vonal: napi cél</span>
+        </div>
+        <div id="weeklyChart" class="h-64 flex items-end justify-between gap-2 pt-8 relative"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'kaloriamester_app_data_v1';
+
+    const BUILTIN_FOODS = [
+  {
+    "name": "Csirkemellfilé (nyers)",
+    "cat": "Húsok",
+    "kcal": 110,
+    "p": 23.1,
+    "c": 0.0,
+    "f": 1.2
+  },
+  {
+    "name": "Csirkemellfilé (sült, zsiradék nélkül)",
+    "cat": "Húsok",
+    "kcal": 165,
+    "p": 31.0,
+    "c": 0.0,
+    "f": 3.6
+  },
+  {
+    "name": "Csirkecombfilé (bőr nélkül)",
+    "cat": "Húsok",
+    "kcal": 125,
+    "p": 20.0,
+    "c": 0.0,
+    "f": 4.5
+  },
+  {
+    "name": "Pulykamellfilé",
+    "cat": "Húsok",
+    "kcal": 107,
+    "p": 24.0,
+    "c": 0.0,
+    "f": 1.0
+  },
+  {
+    "name": "Sertéskaraj (sovány)",
+    "cat": "Húsok",
+    "kcal": 143,
+    "p": 21.4,
+    "c": 0.0,
+    "f": 6.0
+  },
+  {
+    "name": "Sertésszűz",
+    "cat": "Húsok",
+    "kcal": 120,
+    "p": 21.0,
+    "c": 0.0,
+    "f": 3.5
+  },
+  {
+    "name": "Sertéscomb (sovány)",
+    "cat": "Húsok",
+    "kcal": 135,
+    "p": 20.5,
+    "c": 0.0,
+    "f": 5.5
+  },
+  {
+    "name": "Darált pulykamell",
+    "cat": "Húsok",
+    "kcal": 115,
+    "p": 22.0,
+    "c": 0.0,
+    "f": 2.5
+  },
+  {
+    "name": "Darált marhahús (sovány, 5-10%)",
+    "cat": "Húsok",
+    "kcal": 176,
+    "p": 20.0,
+    "c": 0.0,
+    "f": 10.0
+  },
+  {
+    "name": "Marhahátszín (sovány)",
+    "cat": "Húsok",
+    "kcal": 140,
+    "p": 21.5,
+    "c": 0.0,
+    "f": 5.8
+  },
+  {
+    "name": "Csirkemell sonka (90%+)",
+    "cat": "Húsok",
+    "kcal": 105,
+    "p": 20.0,
+    "c": 1.5,
+    "f": 2.0
+  },
+  {
+    "name": "Pulykamell sonka",
+    "cat": "Húsok",
+    "kcal": 100,
+    "p": 19.0,
+    "c": 1.5,
+    "f": 2.0
+  },
+  {
+    "name": "Feketeerdő sonka",
+    "cat": "Húsok",
+    "kcal": 215,
+    "p": 27.0,
+    "c": 1.0,
+    "f": 11.5
+  },
+  {
+    "name": "Bacon szalonna",
+    "cat": "Húsok",
+    "kcal": 380,
+    "p": 14.0,
+    "c": 1.0,
+    "f": 35.0
+  },
+  {
+    "name": "Sertésvirsli (prémium)",
+    "cat": "Húsok",
+    "kcal": 240,
+    "p": 14.0,
+    "c": 2.0,
+    "f": 19.0
+  },
+  {
+    "name": "Lazacfilé",
+    "cat": "Halak",
+    "kcal": 208,
+    "p": 20.4,
+    "c": 0.0,
+    "f": 13.4
+  },
+  {
+    "name": "Tonhal konzerv (saját lében)",
+    "cat": "Halak",
+    "kcal": 116,
+    "p": 25.5,
+    "c": 0.0,
+    "f": 0.8
+  },
+  {
+    "name": "Tonhal konzerv (olajos, lecsepegtetve)",
+    "cat": "Halak",
+    "kcal": 198,
+    "p": 29.0,
+    "c": 0.0,
+    "f": 8.2
+  },
+  {
+    "name": "Tőkehalfilé",
+    "cat": "Halak",
+    "kcal": 82,
+    "p": 17.8,
+    "c": 0.0,
+    "f": 0.7
+  },
+  {
+    "name": "Garnélarák (főtt)",
+    "cat": "Halak",
+    "kcal": 99,
+    "p": 24.0,
+    "c": 0.2,
+    "f": 0.3
+  },
+  {
+    "name": "Hekkfilé",
+    "cat": "Halak",
+    "kcal": 90,
+    "p": 18.0,
+    "c": 0.0,
+    "f": 1.5
+  },
+  {
+    "name": "Tyúktojás (egész, M-es kb. 55g)",
+    "cat": "Tojás / Fehérje",
+    "kcal": 143,
+    "p": 12.6,
+    "c": 0.7,
+    "f": 9.5
+  },
+  {
+    "name": "Tojásfehérje (folyékony / főtt)",
+    "cat": "Tojás / Fehérje",
+    "kcal": 52,
+    "p": 10.9,
+    "c": 0.7,
+    "f": 0.2
+  },
+  {
+    "name": "Barna rizsfehérje por",
+    "cat": "Tojás / Fehérje",
+    "kcal": 380,
+    "p": 80.0,
+    "c": 5.0,
+    "f": 3.5
+  },
+  {
+    "name": "Tojásfehérje por",
+    "cat": "Tojás / Fehérje",
+    "kcal": 360,
+    "p": 82.0,
+    "c": 3.0,
+    "f": 0.5
+  },
+  {
+    "name": "Tejsavófehérje izolátum (WPI)",
+    "cat": "Tojás / Fehérje",
+    "kcal": 370,
+    "p": 85.0,
+    "c": 2.5,
+    "f": 1.5
+  },
+  {
+    "name": "Laktózmentes túró (félzsíros)",
+    "cat": "Tejtermék",
+    "kcal": 128,
+    "p": 16.0,
+    "c": 3.5,
+    "f": 5.5
+  },
+  {
+    "name": "Laktózmentes túró (zsírszegény)",
+    "cat": "Tejtermék",
+    "kcal": 85,
+    "p": 17.0,
+    "c": 3.5,
+    "f": 0.5
+  },
+  {
+    "name": "Laktózmentes görög joghurt (natúr)",
+    "cat": "Tejtermék",
+    "kcal": 97,
+    "p": 9.0,
+    "c": 3.6,
+    "f": 5.0
+  },
+  {
+    "name": "Skyr (natúr, laktózmentes/normál)",
+    "cat": "Tejtermék",
+    "kcal": 63,
+    "p": 11.0,
+    "c": 4.0,
+    "f": 0.2
+  },
+  {
+    "name": "Laktózmentes kefir",
+    "cat": "Tejtermék",
+    "kcal": 52,
+    "p": 3.4,
+    "c": 4.2,
+    "f": 2.5
+  },
+  {
+    "name": "Laktózmentes tej (1,5%)",
+    "cat": "Tejtermék",
+    "kcal": 46,
+    "p": 3.4,
+    "c": 4.7,
+    "f": 1.5
+  },
+  {
+    "name": "Cukormentes mandulaital",
+    "cat": "Tejtermék",
+    "kcal": 15,
+    "p": 0.5,
+    "c": 0.2,
+    "f": 1.1
+  },
+  {
+    "name": "Trappista sajt (laktózmentes)",
+    "cat": "Tejtermék",
+    "kcal": 360,
+    "p": 25.0,
+    "c": 1.0,
+    "f": 28.0
+  },
+  {
+    "name": "Mozzarella light",
+    "cat": "Tejtermék",
+    "kcal": 165,
+    "p": 19.5,
+    "c": 1.5,
+    "f": 9.0
+  },
+  {
+    "name": "Cottage cheese (light, laktózmentes)",
+    "cat": "Tejtermék",
+    "kcal": 84,
+    "p": 12.5,
+    "c": 3.0,
+    "f": 2.2
+  },
+  {
+    "name": "Parmezán sajt",
+    "cat": "Tejtermék",
+    "kcal": 431,
+    "p": 38.0,
+    "c": 4.0,
+    "f": 29.0
+  },
+  {
+    "name": "Jázmin / Basmati rizs (száraz)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 355,
+    "p": 7.5,
+    "c": 78.0,
+    "f": 0.8
+  },
+  {
+    "name": "Jázmin / Basmati rizs (főtt)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 130,
+    "p": 2.7,
+    "c": 28.2,
+    "f": 0.3
+  },
+  {
+    "name": "Barna rizs (száraz)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 362,
+    "p": 7.5,
+    "c": 76.0,
+    "f": 2.7
+  },
+  {
+    "name": "Zabpehely (gluténmentes)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 372,
+    "p": 13.5,
+    "c": 59.0,
+    "f": 7.0
+  },
+  {
+    "name": "Burgonya (nyers)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 77,
+    "p": 2.0,
+    "c": 17.5,
+    "f": 0.1
+  },
+  {
+    "name": "Édesburgonya (batáta, nyers)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 86,
+    "p": 1.6,
+    "c": 20.1,
+    "f": 0.1
+  },
+  {
+    "name": "Gluténmentes tészta (száraz)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 355,
+    "p": 7.0,
+    "c": 77.0,
+    "f": 1.5
+  },
+  {
+    "name": "Teljes kiőrlésű tészta (száraz)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 348,
+    "p": 13.0,
+    "c": 65.0,
+    "f": 2.5
+  },
+  {
+    "name": "Bulgur (száraz)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 342,
+    "p": 12.3,
+    "c": 76.0,
+    "f": 1.3
+  },
+  {
+    "name": "Hajdina (száraz)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 343,
+    "p": 13.2,
+    "c": 71.5,
+    "f": 3.4
+  },
+  {
+    "name": "Köles (száraz)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 378,
+    "p": 11.0,
+    "c": 73.0,
+    "f": 4.2
+  },
+  {
+    "name": "Quinoa (száraz)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 368,
+    "p": 14.1,
+    "c": 64.2,
+    "f": 6.1
+  },
+  {
+    "name": "Gluténmentes kenyér (házi/bolti)",
+    "cat": "Köretek / Gabonák",
+    "kcal": 245,
+    "p": 4.5,
+    "c": 48.0,
+    "f": 3.5
+  },
+  {
+    "name": "Teljes kiőrlésű tönköly kenyér",
+    "cat": "Köretek / Gabonák",
+    "kcal": 252,
+    "p": 9.0,
+    "c": 46.0,
+    "f": 2.2
+  },
+  {
+    "name": "Ananász (friss)",
+    "cat": "Gyümölcsök",
+    "kcal": 50,
+    "p": 0.5,
+    "c": 13.1,
+    "f": 0.1
+  },
+  {
+    "name": "Banán (érett)",
+    "cat": "Gyümölcsök",
+    "kcal": 89,
+    "p": 1.1,
+    "c": 22.8,
+    "f": 0.3
+  },
+  {
+    "name": "Alma",
+    "cat": "Gyümölcsök",
+    "kcal": 52,
+    "p": 0.3,
+    "c": 13.8,
+    "f": 0.2
+  },
+  {
+    "name": "Áfonya (friss / fagyasztott)",
+    "cat": "Gyümölcsök",
+    "kcal": 57,
+    "p": 0.7,
+    "c": 14.5,
+    "f": 0.3
+  },
+  {
+    "name": "Eper (friss / fagyasztott)",
+    "cat": "Gyümölcsök",
+    "kcal": 32,
+    "p": 0.7,
+    "c": 7.7,
+    "f": 0.3
+  },
+  {
+    "name": "Málna (friss / fagyasztott)",
+    "cat": "Gyümölcsök",
+    "kcal": 52,
+    "p": 1.2,
+    "c": 11.9,
+    "f": 0.7
+  },
+  {
+    "name": "Kivi",
+    "cat": "Gyümölcsök",
+    "kcal": 61,
+    "p": 1.1,
+    "c": 14.7,
+    "f": 0.5
+  },
+  {
+    "name": "Narancs",
+    "cat": "Gyümölcsök",
+    "kcal": 47,
+    "p": 0.9,
+    "c": 11.8,
+    "f": 0.1
+  },
+  {
+    "name": "Mandarin",
+    "cat": "Gyümölcsök",
+    "kcal": 53,
+    "p": 0.8,
+    "c": 13.3,
+    "f": 0.3
+  },
+  {
+    "name": "Körte",
+    "cat": "Gyümölcsök",
+    "kcal": 57,
+    "p": 0.4,
+    "c": 15.2,
+    "f": 0.1
+  },
+  {
+    "name": "Szőlő",
+    "cat": "Gyümölcsök",
+    "kcal": 69,
+    "p": 0.7,
+    "c": 18.1,
+    "f": 0.2
+  },
+  {
+    "name": "Sárgadinnye",
+    "cat": "Gyümölcsök",
+    "kcal": 34,
+    "p": 0.8,
+    "c": 8.2,
+    "f": 0.2
+  },
+  {
+    "name": "Görögdinnye",
+    "cat": "Gyümölcsök",
+    "kcal": 30,
+    "p": 0.6,
+    "c": 7.6,
+    "f": 0.2
+  },
+  {
+    "name": "Citromlé",
+    "cat": "Gyümölcsök",
+    "kcal": 22,
+    "p": 0.4,
+    "c": 6.9,
+    "f": 0.2
+  },
+  {
+    "name": "Uborka",
+    "cat": "Zöldségek",
+    "kcal": 15,
+    "p": 0.7,
+    "c": 3.6,
+    "f": 0.1
+  },
+  {
+    "name": "Paradicsom",
+    "cat": "Zöldségek",
+    "kcal": 18,
+    "p": 0.9,
+    "c": 3.9,
+    "f": 0.2
+  },
+  {
+    "name": "Kaliforniai paprika (piros)",
+    "cat": "Zöldségek",
+    "kcal": 31,
+    "p": 1.0,
+    "c": 6.0,
+    "f": 0.3
+  },
+  {
+    "name": "Sárgarépa",
+    "cat": "Zöldségek",
+    "kcal": 41,
+    "p": 0.9,
+    "c": 9.6,
+    "f": 0.2
+  },
+  {
+    "name": "Cukkini",
+    "cat": "Zöldségek",
+    "kcal": 17,
+    "p": 1.2,
+    "c": 3.1,
+    "f": 0.3
+  },
+  {
+    "name": "Padlizsán",
+    "cat": "Zöldségek",
+    "kcal": 25,
+    "p": 1.0,
+    "c": 5.9,
+    "f": 0.2
+  },
+  {
+    "name": "Spenót (friss)",
+    "cat": "Zöldségek",
+    "kcal": 23,
+    "p": 2.9,
+    "c": 3.6,
+    "f": 0.4
+  },
+  {
+    "name": "Rukkola / Madársaláta",
+    "cat": "Zöldségek",
+    "kcal": 25,
+    "p": 2.6,
+    "c": 3.7,
+    "f": 0.7
+  },
+  {
+    "name": "Jégsaláta",
+    "cat": "Zöldségek",
+    "kcal": 14,
+    "p": 0.9,
+    "c": 3.0,
+    "f": 0.1
+  },
+  {
+    "name": "Brokkoli",
+    "cat": "Zöldségek",
+    "kcal": 34,
+    "p": 2.8,
+    "c": 6.6,
+    "f": 0.4
+  },
+  {
+    "name": "Karfiol",
+    "cat": "Zöldségek",
+    "kcal": 25,
+    "p": 1.9,
+    "c": 5.0,
+    "f": 0.3
+  },
+  {
+    "name": "Zöldbab",
+    "cat": "Zöldségek",
+    "kcal": 31,
+    "p": 1.8,
+    "c": 7.0,
+    "f": 0.1
+  },
+  {
+    "name": "Csiperkegomba",
+    "cat": "Zöldségek",
+    "kcal": 22,
+    "p": 3.1,
+    "c": 3.3,
+    "f": 0.3
+  },
+  {
+    "name": "Vöröshagyma",
+    "cat": "Zöldségek",
+    "kcal": 40,
+    "p": 1.1,
+    "c": 9.3,
+    "f": 0.1
+  },
+  {
+    "name": "Retek",
+    "cat": "Zöldségek",
+    "kcal": 16,
+    "p": 0.7,
+    "c": 3.4,
+    "f": 0.1
+  },
+  {
+    "name": "Savanyú káposzta",
+    "cat": "Zöldségek",
+    "kcal": 19,
+    "p": 0.9,
+    "c": 4.3,
+    "f": 0.1
+  },
+  {
+    "name": "Cékla (főtt)",
+    "cat": "Zöldségek",
+    "kcal": 44,
+    "p": 1.7,
+    "c": 10.0,
+    "f": 0.2
+  },
+  {
+    "name": "Avokádó",
+    "cat": "Zöldségek",
+    "kcal": 160,
+    "p": 2.0,
+    "c": 8.5,
+    "f": 14.7
+  },
+  {
+    "name": "Olívaolaj (extra szűz)",
+    "cat": "Zsírok / Magvak",
+    "kcal": 884,
+    "p": 0.0,
+    "c": 0.0,
+    "f": 100.0
+  },
+  {
+    "name": "Kókuszolaj",
+    "cat": "Zsírok / Magvak",
+    "kcal": 862,
+    "p": 0.0,
+    "c": 0.0,
+    "f": 100.0
+  },
+  {
+    "name": "Vaj (laktózmentes / normál)",
+    "cat": "Zsírok / Magvak",
+    "kcal": 717,
+    "p": 0.9,
+    "c": 0.1,
+    "f": 81.1
+  },
+  {
+    "name": "Mogyoróvaj (100% natúr)",
+    "cat": "Zsírok / Magvak",
+    "kcal": 588,
+    "p": 25.0,
+    "c": 20.0,
+    "f": 50.0
+  },
+  {
+    "name": "Mandula",
+    "cat": "Zsírok / Magvak",
+    "kcal": 579,
+    "p": 21.2,
+    "c": 21.6,
+    "f": 49.9
+  },
+  {
+    "name": "Dió",
+    "cat": "Zsírok / Magvak",
+    "kcal": 654,
+    "p": 15.2,
+    "c": 13.7,
+    "f": 65.2
+  },
+  {
+    "name": "Kesudió",
+    "cat": "Zsírok / Magvak",
+    "kcal": 553,
+    "p": 18.2,
+    "c": 30.2,
+    "f": 43.9
+  },
+  {
+    "name": "Tökmag",
+    "cat": "Zsírok / Magvak",
+    "kcal": 559,
+    "p": 30.2,
+    "c": 10.7,
+    "f": 49.0
+  },
+  {
+    "name": "Chiamag",
+    "cat": "Zsírok / Magvak",
+    "kcal": 486,
+    "p": 16.5,
+    "c": 42.1,
+    "f": 30.7
+  },
+  {
+    "name": "Méz",
+    "cat": "Egyéb",
+    "kcal": 304,
+    "p": 0.3,
+    "c": 82.4,
+    "f": 0.0
+  },
+  {
+    "name": "Étcsokoládé (70%+)",
+    "cat": "Egyéb",
+    "kcal": 598,
+    "p": 7.8,
+    "c": 45.9,
+    "f": 42.6
+  },
+  {
+    "name": "Puffasztott rizsszelet",
+    "cat": "Egyéb",
+    "kcal": 387,
+    "p": 8.0,
+    "c": 81.5,
+    "f": 2.8
+  },
+  {
+    "name": "Kakaópor (cukrozatlan)",
+    "cat": "Egyéb",
+    "kcal": 228,
+    "p": 19.6,
+    "c": 57.9,
+    "f": 13.7
+  },
+  {
+    "name": "Fekete kávé (cukor nélkül)",
+    "cat": "Egyéb",
+    "kcal": 2,
+    "p": 0.1,
+    "c": 0.0,
+    "f": 0.0
+  },
+  {
+    "name": "Zero Cola / cukormentes üdítő",
+    "cat": "Egyéb",
+    "kcal": 1,
+    "p": 0.0,
+    "c": 0.0,
+    "f": 0.0
+  },
+  {
+    "name": "Szójaszósz (gluténmentes / tamari)",
+    "cat": "Egyéb",
+    "kcal": 60,
+    "p": 10.5,
+    "c": 5.6,
+    "f": 0.1
+  },
+  {
+    "name": "Mustár (cukormentes / klasszikus)",
+    "cat": "Egyéb",
+    "kcal": 66,
+    "p": 4.4,
+    "c": 5.8,
+    "f": 3.3
+  }
+];
+
+    const MEAL_LABELS = {
+      reggeli: 'Reggeli',
+      ebed: 'Ebéd',
+      vacsora: 'Vacsora',
+      nasi: 'Nasi / Egyéb'
+    };
+
+    function getTodayISO() {
+      const d = new Date();
+      const tzOffset = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - tzOffset).toISOString().split('T')[0];
+    }
+
+    function defaultState() {
+      return {
+        goals: { kcal: 2200, p: 165, c: 200, f: 70, water: 2.5 },
+        days: {},
+        customFoods: [],
+        darkMode: false
+      };
+    }
+
+    let state = loadState();
+    let currentDate = getTodayISO();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        const def = defaultState();
+        const g = parsed.goals || {};
+        return {
+          goals: {
+            kcal: Number.isFinite(parseInt(g.kcal, 10)) ? parseInt(g.kcal, 10) : def.goals.kcal,
+            p: Number.isFinite(parseInt(g.p, 10)) ? parseInt(g.p, 10) : def.goals.p,
+            c: Number.isFinite(parseInt(g.c, 10)) ? parseInt(g.c, 10) : def.goals.c,
+            f: Number.isFinite(parseInt(g.f, 10)) ? parseInt(g.f, 10) : def.goals.f,
+            water: Number.isFinite(parseFloat(g.water)) ? parseFloat(g.water) : def.goals.water
+          },
+          days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {},
+          customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
+          darkMode: Boolean(parsed.darkMode)
+        };
+      } catch (e) {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Figyelem: a böngésző blokkolta a helyi mentést (localStorage). Használd az Export JSON gombot!');
+      }
+    }
+
+    function getDayData(dateStr) {
+      if (!state.days[dateStr]) {
+        state.days[dateStr] = { entries: [], waterL: 0 };
+      }
+      return state.days[dateStr];
+    }
+
+    function getAllFoods() {
+      const custom = state.customFoods.map(item => ({ ...item, cat: 'Saját ételek' }));
+      return [...custom, ...BUILTIN_FOODS];
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function applyTheme() {
+      if (state.darkMode) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    function populateFoodSelect(filterText = '') {
+      const select = document.getElementById('foodSelect');
+      const prevVal = select.value;
+      const q = filterText.trim().toLowerCase();
+      const all = getAllFoods();
+      const filtered = q ? all.filter(f => f.name.toLowerCase().includes(q) || (f.cat || '').toLowerCase().includes(q)) : all;
+
+      select.innerHTML = '';
+      if (filtered.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Nincs találat (vedd fel a Saját ételek között!)';
+        select.appendChild(opt);
+      } else {
+        filtered.forEach(food => {
+          const opt = document.createElement('option');
+          opt.value = food.name;
+          opt.textContent = `[${food.cat}] ${food.name} (${food.kcal} kcal)`;
+          select.appendChild(opt);
+        });
+        if (filtered.some(f => f.name === prevVal)) {
+          select.value = prevVal;
+        }
+      }
+      document.getElementById('dbCountBadge').textContent = `${BUILTIN_FOODS.length} beépített + ${state.customFoods.length} saját étel`;
+      updateLivePreview();
+    }
+
+    function findFoodByName(name) {
+      return getAllFoods().find(f => f.name === name);
+    }
+
+    function updateLivePreview() {
+      const name = document.getElementById('foodSelect').value;
+      const grams = parseFloat(document.getElementById('foodGrams').value) || 0;
+      const preview = document.getElementById('livePreview');
+      const food = findFoodByName(name);
+      if (!food || grams <= 0) {
+        preview.textContent = '';
+        return;
+      }
+      const factor = grams / 100;
+      const kcal = Math.round(food.kcal * factor);
+      const p = (food.p * factor).toFixed(1);
+      const c = (food.c * factor).toFixed(1);
+      const f = (food.f * factor).toFixed(1);
+      preview.innerHTML = `<strong>${grams} g:</strong> ${kcal} kcal • <span class="text-blue-600 dark:text-blue-400">${p}g F</span> • <span class="text-amber-600 dark:text-amber-400">${c}g Sz</span> • <span class="text-rose-600 dark:text-rose-400">${f}g Zs</span>`;
+    }
+
+    function renderSummary() {
+      const day = getDayData(currentDate);
+      const totals = day.entries.reduce((acc, e) => {
+        acc.kcal += e.kcal;
+        acc.p += e.p;
+        acc.c += e.c;
+        acc.f += e.f;
+        return acc;
+      }, { kcal: 0, p: 0, c: 0, f: 0 });
+
+      const g = state.goals;
+      const rem = Math.round(g.kcal - totals.kcal);
+
+      document.getElementById('eatenKcal').textContent = Math.round(totals.kcal);
+      document.getElementById('goalKcalText').textContent = g.kcal;
+      document.getElementById('remainingKcal').textContent = rem;
+
+      const statusEl = document.getElementById('kcalStatus');
+      const ring = document.getElementById('kcalRing');
+      const circumference = 263.89;
+      const ratio = g.kcal > 0 ? Math.min(totals.kcal / g.kcal, 1) : 0;
+      ring.style.strokeDashoffset = circumference * (1 - ratio);
+
+      if (rem >= 0) {
+        ring.style.stroke = '#10b981';
+        statusEl.textContent = 'Kereten belül vagy!';
+        statusEl.className = 'text-xs font-medium text-brand-600 dark:text-brand-500';
+      } else {
+        ring.style.stroke = '#ef4444';
+        statusEl.textContent = `${Math.abs(rem)} kcal túllépés`;
+        statusEl.className = 'text-xs font-medium text-red-500';
+      }
+
+      document.getElementById('pVal').textContent = totals.p.toFixed(1);
+      document.getElementById('pGoalText').textContent = g.p;
+      document.getElementById('pBar').style.width = `${g.p > 0 ? Math.min((totals.p / g.p) * 100, 100) : 0}%`;
+
+      document.getElementById('cVal').textContent = totals.c.toFixed(1);
+      document.getElementById('cGoalText').textContent = g.c;
+      document.getElementById('cBar').style.width = `${g.c > 0 ? Math.min((totals.c / g.c) * 100, 100) : 0}%`;
+
+      document.getElementById('fVal').textContent = totals.f.toFixed(1);
+      document.getElementById('fGoalText').textContent = g.f;
+      document.getElementById('fBar').style.width = `${g.f > 0 ? Math.min((totals.f / g.f) * 100, 100) : 0}%`;
+
+      document.getElementById('waterVal').textContent = (day.waterL || 0).toFixed(2);
+      document.getElementById('waterGoalText').textContent = g.water;
+      document.getElementById('waterBar').style.width = `${g.water > 0 ? Math.min(((day.waterL || 0) / g.water) * 100, 100) : 0}%`;
+    }
+
+    function renderMeals() {
+      const container = document.getElementById('mealsContainer');
+      const day = getDayData(currentDate);
+      container.innerHTML = '';
+
+      Object.keys(MEAL_LABELS).forEach(type => {
+        const items = day.entries.filter(e => e.mealType === type);
+        const mealKcal = Math.round(items.reduce((s, e) => s + e.kcal, 0));
+
+        const card = document.createElement('div');
+        card.className = 'bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-200 dark:border-gray-700 space-y-3';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-2">
+            <h3 class="font-bold text-sm">${MEAL_LABELS[type]}</h3>
+            <span class="text-xs font-semibold text-gray-500 dark:text-gray-400">${mealKcal} kcal</span>
+          </div>
+          <div class="space-y-2">
+            ${items.length === 0 ? '<p class="text-xs text-gray-400 italic">Még nincs rögzített tétel.</p>' : ''}
+          </div>
+        `;
+
+        const listEl = card.querySelector('.space-y-2');
+        items.forEach(entry => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 text-sm bg-gray-50 dark:bg-gray-700/50 p-2.5 rounded-xl';
+          row.innerHTML = `
+            <div>
+              <div class="font-medium leading-tight">${entry.name} <span class="text-xs text-gray-500 dark:text-gray-400">(${entry.grams} g)</span></div>
+              <div class="text-xs text-gray-500 dark:text-gray-400">${Math.round(entry.kcal)} kcal • F: ${entry.p.toFixed(1)}g • Sz: ${entry.c.toFixed(1)}g • Zs: ${entry.f.toFixed(1)}g</div>
+            </div>
+            <button data-id="${entry.id}" class="del-entry-btn text-red-500 hover:text-red-700 text-xs font-bold px-2 py-1" title="Törlés">✕</button>
+          `;
+          listEl.appendChild(row);
+        });
+
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll('.del-entry-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-id');
+          const day = getDayData(currentDate);
+          day.entries = day.entries.filter(e => String(e.id) !== String(id));
+          saveState();
+          renderAll();
+        });
+      });
+    }
+
+    function renderCustomFoods() {
+      const list = document.getElementById('customFoodsList');
+      list.innerHTML = '';
+      if (state.customFoods.length === 0) {
+        list.innerHTML = '<p class="text-gray-400 italic text-xs">Még nem vettél fel saját ételt.</p>';
+        return;
+      }
+      state.customFoods.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 bg-gray-50 dark:bg-gray-700/50 p-3 rounded-xl';
+        row.innerHTML = `
+          <div>
+            <div class="font-semibold">${item.name}</div>
+            <div class="text-xs text-gray-500 dark:text-gray-400">${item.kcal} kcal / 100g • F: ${item.p}g • Sz: ${item.c}g • Zs: ${item.f}g</div>
+          </div>
+          <button data-idx="${idx}" class="del-cf-btn text-red-500 hover:text-red-700 text-xs font-bold px-2 py-1">Törlés</button>
+        `;
+        list.appendChild(row);
+      });
+
+      list.querySelectorAll('.del-cf-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.getAttribute('data-idx'), 10);
+          state.customFoods.splice(idx, 1);
+          saveState();
+          populateFoodSelect(document.getElementById('foodSearch').value);
+          renderCustomFoods();
+          showToast('Saját étel törölve.');
+        });
+      });
+    }
+
+    function renderGoalsInputs() {
+      document.getElementById('goalKcalInput').value = state.goals.kcal;
+      document.getElementById('goalPInput').value = state.goals.p;
+      document.getElementById('goalCInput').value = state.goals.c;
+      document.getElementById('goalFInput').value = state.goals.f;
+      document.getElementById('goalWaterInput').value = state.goals.water;
+    }
+
+    function renderWeeklyChart() {
+      const chart = document.getElementById('weeklyChart');
+      chart.innerHTML = '';
+      const goal = state.goals.kcal || 2200;
+
+      const dates = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(currentDate + 'T12:00:00');
+        d.setDate(d.getDate() - i);
+        dates.push(d.toISOString().split('T')[0]);
+      }
+
+      const values = dates.map(d => {
+        const day = state.days[d];
+        if (!day || !day.entries) return 0;
+        return Math.round(day.entries.reduce((s, e) => s + e.kcal, 0));
+      });
+
+      const maxVal = Math.max(goal * 1.15, ...values, 1000);
+      const goalBottomPct = (goal / maxVal) * 100;
+
+      const line = document.createElement('div');
+      line.className = 'absolute left-0 right-0 border-t-2 border-dashed border-gray-400/70 pointer-events-none';
+      line.style.bottom = `calc(24px + ${goalBottomPct}%)`;
+      chart.appendChild(line);
+
+      dates.forEach((dStr, i) => {
+        const val = values[i];
+        const heightPct = (val / maxVal) * 100;
+        const label = dStr.slice(5);
+        const over = val > goal;
+
+        const col = document.createElement('div');
+        col.className = 'flex-1 flex flex-col items-center justify-end h-full';
+        col.innerHTML = `
+          <div class="text-[11px] font-semibold mb-1 text-gray-600 dark:text-gray-300">${val}</div>
+          <div class="w-full max-w-[44px] rounded-t-lg transition-all ${over ? 'bg-red-500' : 'bg-brand-500'}" style="height: ${Math.max(heightPct, 2)}%"></div>
+          <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-1 h-5">${label}</div>
+        `;
+        chart.appendChild(col);
+      });
+    }
+
+    function renderAll() {
+      document.getElementById('datePicker').value = currentDate;
+      renderSummary();
+      renderMeals();
+      renderCustomFoods();
+      renderGoalsInputs();
+      renderWeeklyChart();
+    }
+
+    // Event Listeners
+    document.getElementById('foodSearch').addEventListener('input', e => populateFoodSelect(e.target.value));
+    document.getElementById('foodSelect').addEventListener('change', updateLivePreview);
+    document.getElementById('foodGrams').addEventListener('input', updateLivePreview);
+
+    document.getElementById('addEntryBtn').addEventListener('click', () => {
+      const name = document.getElementById('foodSelect').value;
+      const grams = parseFloat(document.getElementById('foodGrams').value);
+      const mealType = document.getElementById('mealType').value;
+      const food = findFoodByName(name);
+      if (!food || !grams || grams <= 0) {
+        showToast('Válassz érvényes ételt és mennyiséget!');
+        return;
+      }
+      const factor = grams / 100;
+      const day = getDayData(currentDate);
+      day.entries.push({
+        id: Date.now() + Math.random(),
+        name: food.name,
+        grams,
+        mealType,
+        kcal: food.kcal * factor,
+        p: food.p * factor,
+        c: food.c * factor,
+        f: food.f * factor
+      });
+      saveState();
+      renderAll();
+      showToast(`${food.name} (${grams} g) hozzáadva!`);
+    });
+
+    document.getElementById('waterPlus').addEventListener('click', () => {
+      const day = getDayData(currentDate);
+      day.waterL = Math.round(((day.waterL || 0) + 0.25) * 100) / 100;
+      saveState();
+      renderSummary();
+    });
+
+    document.getElementById('waterMinus').addEventListener('click', () => {
+      const day = getDayData(currentDate);
+      day.waterL = Math.max(0, Math.round(((day.waterL || 0) - 0.25) * 100) / 100);
+      saveState();
+      renderSummary();
+    });
+
+    document.getElementById('datePicker').addEventListener('change', e => {
+      if (e.target.value) {
+        currentDate = e.target.value;
+        renderAll();
+      }
+    });
+
+    document.getElementById('prevDayBtn').addEventListener('click', () => {
+      const d = new Date(currentDate + 'T12:00:00');
+      d.setDate(d.getDate() - 1);
+      currentDate = d.toISOString().split('T')[0];
+      renderAll();
+    });
+
+    document.getElementById('nextDayBtn').addEventListener('click', () => {
+      const d = new Date(currentDate + 'T12:00:00');
+      d.setDate(d.getDate() + 1);
+      currentDate = d.toISOString().split('T')[0];
+      renderAll();
+    });
+
+    document.getElementById('todayBtn').addEventListener('click', () => {
+      currentDate = getTodayISO();
+      renderAll();
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+        document.getElementById(`tab-${target}`).classList.remove('hidden');
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300';
+        });
+        btn.className = 'tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-white dark:bg-gray-800 shadow-sm';
+        if (target === 'stats') renderWeeklyChart();
+      });
+    });
+
+    document.getElementById('customFoodForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('cfName').value.trim();
+      const kcal = parseFloat(document.getElementById('cfKcal').value) || 0;
+      const p = parseFloat(document.getElementById('cfP').value) || 0;
+      const c = parseFloat(document.getElementById('cfC').value) || 0;
+      const f = parseFloat(document.getElementById('cfF').value) || 0;
+      if (!name) return;
+      state.customFoods.unshift({ name, kcal, p, c, f });
+      saveState();
+      e.target.reset();
+      populateFoodSelect(document.getElementById('foodSearch').value);
+      renderCustomFoods();
+      showToast('Saját étel elmentve!');
+    });
+
+    document.getElementById('saveGoalsBtn').addEventListener('click', e => {
+      e.preventDefault();
+      const kcal = parseInt(document.getElementById('goalKcalInput').value, 10);
+      const p = parseInt(document.getElementById('goalPInput').value, 10);
+      const c = parseInt(document.getElementById('goalCInput').value, 10);
+      const f = parseInt(document.getElementById('goalFInput').value, 10);
+      const water = parseFloat(document.getElementById('goalWaterInput').value);
+
+      state.goals = {
+        kcal: Number.isFinite(kcal) && kcal > 0 ? kcal : 2200,
+        p: Number.isFinite(p) && p >= 0 ? p : 165,
+        c: Number.isFinite(c) && c >= 0 ? c : 200,
+        f: Number.isFinite(f) && f >= 0 ? f : 70,
+        water: Number.isFinite(water) && water > 0 ? water : 2.5
+      };
+      saveState();
+      renderAll();
+      showToast('Célok elmentve!');
+    });
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      state.darkMode = !state.darkMode;
+      saveState();
+      applyTheme();
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kaloriamester-mentes-${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON mentés letöltve!');
+    });
+
+    document.getElementById('importInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (data && data.goals && data.days) {
+            state = data;
+            saveState();
+            applyTheme();
+            populateFoodSelect(document.getElementById('foodSearch').value);
+            renderAll();
+            showToast('Adatok sikeresen visszatöltve!');
+          } else {
+            showToast('Érvénytelen mentés fájl.');
+          }
+        } catch (err) {
+          showToast('Hiba a fájl beolvasásakor.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Init
+    applyTheme();
+    populateFoodSelect('');
+    renderAll();
+  </script>
+</body>
+</html>
